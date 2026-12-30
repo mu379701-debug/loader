@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<title>Loader</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#05080f;--panel:rgba(13,18,28,.82);--panel2:rgba(5,10,18,.75);
+    --blue:#58a6ff;--cyan:#39d0ff;--green:#3fb950;--red:#f85149;
+    --yellow:#d29922;--orange:#ff6a00;
+    --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:#c9d1d9;
+    font-family:'Segoe UI',system-ui,-apple-system,monospace;
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;overflow:hidden;position:relative;
+    padding:var(--safe-top) 0 var(--safe-bottom);
+    cursor:crosshair;-webkit-tap-highlight-color:transparent;
+  }
+  /* ===== ФОН ===== */
+  .bg-grid{
+    position:fixed;inset:0;z-index:0;
+    background-image:
+      linear-gradient(rgba(88,166,255,.055) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(88,166,255,.055) 1px,transparent 1px);
+    background-size:40px 40px;animation:gridMove 12s linear infinite;
+    mask-image:radial-gradient(circle at 50% 50%,#000 30%,transparent 80%);
+    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 30%,transparent 80%);
+  }
+  @keyframes gridMove{from{background-position:0 0}to{background-position:40px 40px}}
+  .bg-glow{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(circle at 20% 30%,rgba(88,166,255,.13),transparent 45%),
+      radial-gradient(circle at 80% 70%,rgba(57,208,255,.10),transparent 45%),
+      radial-gradient(circle at 50% 100%,rgba(255,106,0,.06),transparent 50%);
+    animation:glowPulse 8s ease-in-out infinite alternate;
+  }
+  @keyframes glowPulse{from{opacity:.6}to{opacity:1}}
+  #particles{position:fixed;inset:0;z-index:0;pointer-events:none}
+  #matrix{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .6s}
+  #matrix.on{opacity:1}
+
+  /* ===== КАРТОЧКА ===== */
+  .card{
+    position:relative;z-index:2;width:460px;max-width:92vw;padding:34px;
+    border-radius:18px;background:var(--panel);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid rgba(88,166,255,.22);
+    box-shadow:0 0 0 1px rgba(88,166,255,.05) inset,
+      0 20px 60px rgba(0,0,0,.6),0 0 80px rgba(56,139,253,.12);
+    transition:border-color .4s,box-shadow .4s,transform .35s,opacity .35s;
+    animation:cardIn .5s cubic-bezier(.2,.8,.3,1.2) both;
+    transform-style:preserve-3d;will-change:transform;
+  }
+  @keyframes cardIn{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .card.pulse{animation:framePulse 1.4s ease-in-out infinite}
+  @keyframes framePulse{
+    0%,100%{box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 60px rgba(56,139,253,.15)}
+    50%{box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 110px rgba(57,208,255,.35)}
+  }
+  .card.error{
+    border-color:rgba(248,81,73,.55);
+    box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 90px rgba(248,81,73,.25);
+    animation:shakeCard .4s;
+  }
+  @keyframes shakeCard{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .hidden{display:none!important}
+  .card::after{
+    content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:0;
+  }
+  .card.scanning::after{opacity:1;animation:scanLine 2.2s linear infinite}
+  @keyframes scanLine{from{top:0;opacity:.9}to{top:100%;opacity:0}}
+
+  /* ===== ВХОД ===== */
+  #loginCard{text-align:center}
+  .lock{
+    font-size:38px;margin-bottom:14px;display:inline-block;color:var(--blue);
+    filter:drop-shadow(0 0 14px var(--blue));animation:lockPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes lockPulse{
+    0%,100%{transform:scale(1);filter:drop-shadow(0 0 10px var(--blue))}
+    50%{transform:scale(1.08);filter:drop-shadow(0 0 22px var(--cyan))}
+  }
+  .card h2{
+    font-size:13px;letter-spacing:4px;text-transform:uppercase;color:var(--blue);
+    margin-bottom:6px;text-shadow:0 0 18px rgba(88,166,255,.5);
+  }
+  .card p.sub{font-size:11px;color:#8b949e;margin-bottom:24px}
+  .field{position:relative;margin-bottom:16px}
+  input[type=password],input[type=text]{
+    width:100%;padding:13px 44px 13px 15px;background:rgba(5,10,18,.8);
+    border:1px solid #30363d;border-radius:11px;color:#e6edf3;
+    font-family:inherit;font-size:13px;outline:none;letter-spacing:2px;
+    transition:border-color .25s,box-shadow .25s,background .25s;
+  }
+  input:focus{
+    border-color:var(--cyan);background:rgba(8,16,28,.9);
+    box-shadow:0 0 0 3px rgba(57,208,255,.15),0 0 24px rgba(57,208,255,.2);
+  }
+  input.bad{
+    border-color:var(--red);box-shadow:0 0 0 3px rgba(248,81,73,.18);
+    animation:shake .4s,glitchInput .35s;
+  }
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  @keyframes glitchInput{0%{filter:none}30%{filter:hue-rotate(90deg) saturate(2)}60%{filter:invert(1)}100%{filter:none}}
+  #togglePw{
+    position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    background:none;border:none;cursor:pointer;color:#8b949e;font-size:16px;padding:4px;
+    transition:color .2s,transform .2s;
+  }
+  #togglePw:hover{color:var(--cyan);transform:translateY(-50%) scale(1.15)}
+  #capsWarn{font-size:10px;color:var(--yellow);height:14px;margin-top:-10px;margin-bottom:8px;opacity:0;transition:opacity .2s}
+  #capsWarn.show{opacity:1}
+
+  /* ===== КНОПКИ ===== */
+  button{
+    font-family:inherit;cursor:pointer;
+    transition:background .25s,transform .12s,opacity .25s,border-color .25s,box-shadow .25s,color .25s;
+    position:relative;overflow:hidden;
+  }
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button:not(:disabled):active{transform:scale(.97)}
+  .primary-btn{
+    width:100%;padding:13px 0;border-radius:11px;font-size:12px;
+    letter-spacing:2.5px;text-transform:uppercase;
+    border:1px solid rgba(63,185,80,.5);
+    background:linear-gradient(180deg,rgba(63,185,80,.18),rgba(63,185,80,.08));
+    color:var(--green);
+  }
+  .primary-btn:hover:not(:disabled){
+    background:linear-gradient(180deg,rgba(63,185,80,.32),rgba(63,185,80,.16));
+    box-shadow:0 0 28px rgba(63,185,80,.3);
+  }
+  .ripple{
+    position:absolute;border-radius:50%;background:rgba(255,255,255,.35);
+    transform:scale(0);pointer-events:none;animation:rippleAnim .6s ease-out forwards;
+  }
+  @keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+  #loginError{font-size:11px;color:var(--red);height:16px;margin-top:12px;opacity:0;transition:opacity .25s}
+  #loginError.show{opacity:1}
+  #attempts{font-size:10px;color:#484f58;margin-top:6px}
+
+  /* ===== ВЫБОР ИГРЫ ===== */
+  #gameCard{text-align:center}
+  .games{display:flex;flex-direction:column;gap:14px}
+  .game{
+    display:flex;align-items:center;gap:16px;padding:15px 17px;border-radius:14px;
+    background:rgba(5,10,18,.7);border:1px solid #30363d;cursor:pointer;text-align:left;
+    position:relative;overflow:hidden;
+    transition:border-color .25s,background .25s,transform .15s,box-shadow .25s;
+    animation:gameIn .45s cubic-bezier(.2,.8,.3,1.2) both;
+  }
+  .game:nth-child(1){animation-delay:.05s}
+  .game:nth-child(2){animation-delay:.15s}
+  .game:nth-child(3){animation-delay:.25s}
+  @keyframes gameIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+  .game::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:linear-gradient(180deg,var(--blue),var(--cyan));
+    transform:scaleY(0);transform-origin:top;transition:transform .3s;
+  }
+  .game:hover::before{transform:scaleY(1)}
+  .game:hover{
+    border-color:var(--blue);background:rgba(31,111,235,.14);
+    box-shadow:0 0 28px rgba(56,139,253,.25),0 8px 20px rgba(0,0,0,.4);
+    transform:translateY(-3px);
+  }
+  .game:active{transform:translateY(-1px) scale(.99)}
+  .game .badge{
+    position:absolute;top:8px;right:10px;font-size:9px;padding:2px 6px;border-radius:6px;
+    background:rgba(63,185,80,.15);color:var(--green);
+    border:1px solid rgba(63,185,80,.35);letter-spacing:1px;
+  }
+  .game .logo{
+    width:56px;height:56px;flex-shrink:0;border-radius:12px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;background:#05080f;
+    border:1px solid rgba(88,166,255,.2);transition:box-shadow .3s,transform .3s;
+  }
+  .game:hover .logo{box-shadow:0 0 24px rgba(57,208,255,.4);transform:scale(1.05)}
+  .game .logo svg,.game .logo img{width:100%;height:100%;object-fit:contain;display:block}
+  .game .info{flex:1;min-width:0}
+  .game .name{font-size:14px;font-weight:600;color:#e6edf3;margin-bottom:3px}
+  .game:hover .name{color:#fff}
+  .game .desc{font-size:11px;color:#8b949e}
+  .game .arrow{color:#484f58;font-size:18px;transition:color .25s,transform .25s}
+  .game:hover .arrow{color:var(--cyan);transform:translateX(4px)}
+
+  /* ===== ЛОАДЕР ===== */
+  .title{
+    font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--blue);
+    margin-bottom:20px;text-align:center;text-shadow:0 0 18px rgba(88,166,255,.5);
+    transition:color .3s,text-shadow .3s;position:relative;
+  }
+  .card.error .title{
+    color:var(--red);text-shadow:0 0 18px rgba(248,81,73,.6);
+    animation:glitchTitle .4s infinite;
+  }
+  @keyframes glitchTitle{
+    0%,100%{transform:translate(0);text-shadow:2px 0 var(--red),-2px 0 var(--cyan)}
+    25%{transform:translate(-1px,1px);text-shadow:-2px 0 var(--red),2px 0 var(--cyan)}
+    50%{transform:translate(1px,-1px)}
+    75%{transform:translate(-1px,0)}
+  }
+  .progress-wrap{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+  .ring-wrap{position:relative;width:64px;height:64px;flex-shrink:0}
+  .ring-wrap svg{transform:rotate(-90deg);width:64px;height:64px}
+  .ring-bg{stroke:#161b22;stroke-width:6;fill:none}
+  .ring-fg{
+    stroke:var(--blue);stroke-width:6;fill:none;stroke-linecap:round;
+    stroke-dasharray:163.36;stroke-dashoffset:163.36;
+    transition:stroke-dashoffset .35s ease,stroke .3s;
+    filter:drop-shadow(0 0 6px var(--blue));
+  }
+  .card.error .ring-fg{stroke:var(--red);filter:drop-shadow(0 0 6px var(--red))}
+  .ring-text{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:12px;color:#e6edf3;font-weight:600;
+  }
+  .bar-col{flex:1}
+  .bar{
+    height:8px;border-radius:5px;overflow:hidden;background:#11161f;
+    box-shadow:0 0 0 1px rgba(88,166,255,.1) inset;margin-bottom:6px;position:relative;
+  }
+  .bar.buffer{height:4px;margin-bottom:0}
+  .fill{
+    height:100%;width:0%;border-radius:5px;
+    background:linear-gradient(90deg,#1f6feb,var(--blue),var(--cyan),#a5d6ff);
+    background-size:200% 100%;box-shadow:0 0 16px var(--blue);
+    transition:width .35s ease;animation:flow 2s linear infinite;
+  }
+  @keyframes flow{from{background-position:0% 0}to{background-position:200% 0}}
+  .fill.buffer-fill{background:rgba(88,166,255,.35);box-shadow:none;animation:none;transition:width .6s ease}
+  .card.error .fill{background:linear-gradient(90deg,#8b1a1a,var(--red),#ff9b95);box-shadow:0 0 16px var(--red);animation:none}
+  .status{font-size:12px;color:#8b949e;height:18px;transition:color .25s}
+  .status.done{color:var(--green)}
+  .status.err{color:var(--red)}
+  .log{
+    margin-top:14px;font-size:11px;color:#57606a;height:126px;overflow:hidden;
+    line-height:1.7;font-family:'Cascadia Code',Consolas,monospace;
+  }
+  .log div{
+    opacity:0;animation:logIn .35s forwards;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  @keyframes logIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+  .done{color:var(--green)}.err{color:var(--red)}.net{color:#79c0ff}
+
+  .btns{display:flex;gap:10px;margin-top:20px}
+  .btns button{
+    flex:1;padding:11px 0;border-radius:10px;font-size:12px;letter-spacing:1.5px;
+    text-transform:uppercase;border:1px solid rgba(88,166,255,.35);
+    background:rgba(31,111,235,.12);color:var(--blue);
+  }
+  .btns button:hover:not(:disabled){background:rgba(31,111,235,.28);box-shadow:0 0 22px rgba(56,139,253,.25)}
+  #startBtn{border-color:rgba(63,185,80,.5);color:var(--green);background:linear-gradient(180deg,rgba(63,185,80,.16),rgba(63,185,80,.06))}
+  #startBtn:hover:not(:disabled){background:linear-gradient(180deg,rgba(63,185,80,.3),rgba(63,185,80,.14));box-shadow:0 0 22px rgba(63,185,80,.3)}
+  #abortBtn{border-color:rgba(248,81,73,.5);color:var(--red);background:rgba(248,81,73,.1)}
+  #abortBtn:hover:not(:disabled){background:rgba(248,81,73,.24);box-shadow:0 0 22px rgba(248,81,73,.25)}
+  #pauseBtn{border-color:rgba(210,153,34,.5);color:var(--yellow);background:rgba(210,153,34,.1)}
+  #pauseBtn:hover:not(:disabled){background:rgba(210,153,34,.24);box-shadow:0 0 22px rgba(210,153,34,.25)}
+  #retryBtn{display:none;border-color:rgba(210,153,34,.5);color:var(--yellow);background:rgba(210,153,34,.12)}
+  #retryBtn:hover:not(:disabled){background:rgba(210,153,34,.26);box-shadow:0 0 22px rgba(210,153,34,.3)}
+
+  .ghost-btn{
+    width:100%;margin-top:14px;padding:10px 0;background:none;
+    border:1px solid #30363d;border-radius:10px;color:#8b949e;font-size:11px;
+    letter-spacing:1.5px;text-transform:uppercase;
+  }
+  .ghost-btn:hover{color:var(--cyan);border-color:rgba(57,208,255,.45);box-shadow:0 0 18px rgba(57,208,255,.15)}
+  #logoutBtn:hover{color:var(--red);border-color:rgba(248,81,73,.45);box-shadow:0 0 18px rgba(248,81,73,.15)}
+
+  /* ===== НАСТРОЙКИ ===== */
+  .settings-toggle{
+    position:absolute;top:12px;right:14px;background:none;border:none;
+    color:#8b949e;font-size:16px;cursor:pointer;z-index:5;padding:4px;
+    transition:color .2s,transform .3s;
+  }
+  .settings-toggle:hover{color:var(--cyan);transform:rotate(90deg)}
+  .settings-panel{
+    position:absolute;top:44px;right:14px;background:rgba(5,10,18,.96);
+    border:1px solid rgba(88,166,255,.3);border-radius:12px;padding:14px;
+    width:230px;z-index:10;box-shadow:0 10px 40px rgba(0,0,0,.7);font-size:11px;
+    transform-origin:top right;animation:panelIn .2s ease-out;
+  }
+  @keyframes panelIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+  .settings-panel .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#8b949e}
+  .settings-panel input[type=range]{width:110px;accent-color:var(--cyan)}
+  .settings-panel input[type=checkbox]{accent-color:var(--cyan)}
+
+  /* ===== ФИНАЛ ===== */
+  #doneCard{text-align:center}
+  .done-icon{
+    font-size:64px;color:var(--green);filter:drop-shadow(0 0 30px var(--green));
+    animation:donePop .6s cubic-bezier(.2,.8,.3,1.4) both;margin-bottom:10px;
+  }
+  @keyframes donePop{from{transform:scale(0) rotate(-45deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+  .done-title{
+    font-size:20px;letter-spacing:6px;color:var(--green);
+    text-shadow:0 0 30px rgba(63,185,80,.6);animation:doneGlow 2s ease-in-out infinite;
+  }
+  @keyframes doneGlow{
+    0%,100%{text-shadow:0 0 20px rgba(63,185,80,.5)}
+    50%{text-shadow:0 0 40px rgba(63,185,80,.9),0 0 80px rgba(63,185,80,.4)}
+  }
+  .history{margin-top:20px;text-align:left;font-size:10px;color:#57606a;max-height:80px;overflow:auto}
+  .history div{padding:2px 0;border-bottom:1px dashed #21262d}
+
+  .screen-enter{animation:cardIn .45s cubic-bezier(.2,.8,.3,1.2) both}
+  .screen-exit{animation:cardOut .3s ease-in forwards}
+  @keyframes cardOut{to{opacity:0;transform:translateY(-16px) scale(.97)}}
+
+  @media (max-width:480px){
+    .card{padding:24px;width:94vw}
+    .card h2{font-size:11px;letter-spacing:3px}
+    .game{padding:12px;gap:12px}
+    .game .logo{width:48px;height:48px}
+    .game .name{font-size:13px}
+    .game .desc{font-size:10px}
+    .btns button{padding:10px 0;font-size:11px}
+    .ring-wrap,.ring-wrap svg{width:54px;height:54px}
+    .ring-text{font-size:11px}
+    .log{height:100px}
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<canvas id="particles"></canvas>
+<canvas id="matrix"></canvas>
+
+<!-- ВХОД -->
+<div class="card" id="loginCard">
+  <button class="settings-toggle" id="settingsBtnLogin" title="Настройки">⚙</button>
+  <div class="lock">🔒</div>
+  <h2>Доступ ограничен</h2>
+  <p class="sub">Введите пароль для запуска системы</p>
+  <div class="field">
+    <input type="password" id="pw" placeholder="••••••••" autocomplete="off" autofocus>
+    <button id="togglePw" title="Показать/скрыть">👁</button>
+  </div>
+  <div id="capsWarn">⚠ Caps Lock включён</div>
+  <button id="loginBtn" class="primary-btn">Войти</button>
+  <div id="loginError">Неверный пароль</div>
+  <div id="attempts"></div>
+  <div id="loginSettings" class="settings-panel hidden">
+    <div class="row"><span>Звук</span><input type="checkbox" id="setSound" checked></div>
+    <div class="row"><span>Матрица</span><input type="checkbox" id="setMatrix"></div>
+    <div class="row"><span>3D-наклон</span><input type="checkbox" id="setTilt" checked></div>
+    <div class="row"><span>Скорость</span><input type="range" id="setSpeed" min="0.5" max="3" step="0.5" value="1"></div>
+  </div>
+</div>
+
+<!-- ВЫБОР ИГРЫ -->
+<div class="card hidden" id="gameCard">
+  <h2>Выбор игры</h2>
+  <p class="sub">Выберите игру для запуска</p>
+  <div class="games">
+    <div class="game" data-game="Standoff 2">
+      <div class="logo">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="10" fill="#05080f"/>
+          <path d="M32 8 L54 18 V34 C54 46 44 54 32 58 C20 54 10 46 10 34 V18 Z" fill="#ff6a00"/>
+          <path d="M32 14 L48 21 V34 C48 43 41 49 32 52 C23 49 16 43 16 34 V21 Z" fill="#05080f"/>
+          <path d="M32 20 L42 25 V34 C42 40 38 44 32 47 C26 44 22 40 22 34 V25 Z" fill="#ff6a00"/>
+          <path d="M32 27 L36 30 V34 C36 37 34 39 32 40 C30 39 28 37 28 34 V30 Z" fill="#05080f"/>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="name">Standoff 2</div>
+        <div class="desc">Тактический шутер · мобильный</div>
+      </div>
+      <div class="arrow">›</div>
+    </div>
+    <div class="game" data-game="PUBG Mobile">
+      <div class="logo">
+        <img src="pubg.png" alt="PUBG Mobile"
+             onerror="this.style.display='none';this.parentElement.innerHTML='<span style=\'color:#f2a900;font-weight:700;font-size:16px\'>PUBG</span>';">
+      </div>
+      <div class="info">
+        <div class="name">PUBG Mobile</div>
+        <div class="desc">Battle Royale · мобильный</div>
+      </div>
+      <div class="arrow">›</div>
+    </div>
+  </div>
+  <button id="logoutBtn" class="ghost-btn">Выйти</button>
+</div>
+
+<!-- ЛОАДЕР -->
+<div class="card hidden" id="loaderCard">
+  <div class="title" id="title">System Loader</div>
+  <div class="progress-wrap">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 64 64">
+        <circle class="ring-bg" cx="32" cy="32" r="26"/>
+        <circle class="ring-fg" id="ringFg" cx="32" cy="32" r="26"/>
+      </svg>
+      <div class="ring-text" id="ringText">0%</div>
+    </div>
+    <div class="bar-col">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="bar buffer"><div class="fill buffer-fill" id="bufferFill"></div></div>
+      <div class="status" id="status">Ожидание...</div>
+    </div>
+  </div>
+  <div class="log" id="log"></div>
+  <div class="btns">
+    <button id="startBtn">Start</button>
+    <button id="pauseBtn" disabled>Pause</button>
+    <button id="abortBtn" disabled>Abort</button>
+    <button id="retryBtn">Retry</button>
+  </div>
+  <button id="backBtn" class="ghost-btn">← Выбрать другую игру</button>
+  <div class="history" id="history"></div>
+</div>
+
+<!-- ФИНАЛ -->
+<div class="card hidden" id="doneCard">
+  <div class="done-icon">✓</div>
+  <div class="done-title">ЗАПУЩЕНО</div>
+  <p class="sub" id="doneSub" style="margin-top:10px">Игра успешно запущена</p>
+  <button id="doneBackBtn" class="ghost-btn">← В меню</button>
+</div>
+
+<script>
+/* ====== НАСТРОЙКИ ====== */
+const MAX_ATTEMPTS = 5;
+const LOCK_TIME = 15;
+const STEPS = {
+  "Standoff 2":[
+    {p:15,s:"Инициализация ядра...",l:"init: loading kernel modules"},
+    {p:30,s:"Загрузка карт...",l:"maps: de_dust2, mirage, inferno"},
+    {p:45,s:"Проверка целостности...",l:"verify: checksums OK"},
+    {p:60,s:"Загрузка скинов...",l:"skins: 142 entries"},
+    {p:75,s:"Подключение модулей...",l:"modules: 7/7 active"},
+    {p:90,s:"Синхронизация...",l:"sync: cache warmed"},
+    {p:100,s:"Готово",l:"done: system ready"}
+  ],
+  "PUBG Mobile":[
+    {p:15,s:"Инициализация ядра...",l:"init: loading kernel modules"},
+    {p:30,s:"Проверка античита...",l:"anticheat: signature OK"},
+    {p:45,s:"Синхронизация аккаунта...",l:"account: synced"},
+    {p:60,s:"Загрузка ресурсов...",l:"resources: 1.2 GB cached"},
+    {p:75,s:"Подключение к серверу...",l:"server: ping 24ms"},
+    {p:90,s:"Финальная проверка...",l:"audit: no anomalies"},
+    {p:100,s:"Готово",l:"done: system ready"}
+  ]
+};
+
+/* ====== ЭЛЕМЕНТЫ ====== */
+const $ = id => document.getElementById(id);
+const loginCard=$('loginCard'),gameCard=$('gameCard'),loaderCard=$('loaderCard'),doneCard=$('doneCard');
+const pwInput=$('pw'),loginBtn=$('loginBtn'),togglePw=$('togglePw'),loginError=$('loginError'),attemptsEl=$('attempts'),capsWarn=$('capsWarn');
+const titleEl=$('title'),fill=$('fill'),bufferFill=$('bufferFill'),ringFg=$('ringFg'),ringText=$('ringText'),statusEl=$('status'),logEl=$('log');
+const startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),abortBtn=$('abortBtn'),retryBtn=$('retryBtn'),backBtn=$('backBtn'),logoutBtn=$('logoutBtn');
+const historyEl=$('history'),doneSub=$('doneSub'),doneBackBtn=$('doneBackBtn');
+const settingsBtnLogin=$('settingsBtnLogin'),loginSettings=$('loginSettings');
+const setSound=$('setSound'),setMatrix=$('setMatrix'),setTilt=$('setTilt'),setSpeed=$('setSpeed');
+
+/* ====== СОСТОЯНИЕ ====== */
+let settings = loadSettings();
+let soundOn=settings.sound, matrixOn=settings.matrix, tiltOn=settings.tilt, speedMultiplier=settings.speed;
+let passwordHash=null;
+let attempts=0, locked=false;
+let currentGame=null, steps=[];
+let i=0,timer=null,running=false,paused=false;
+let phase='idle'; // idle | running | post | done | error
+
+/* ====== ЗВУК ====== */
+let audioCtx=null;
+function blip(freq=880){
+  if(!soundOn) return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.frequency.value=freq;o.type='square';g.gain.value=.03;
+    o.connect(g).connect(audioCtx.destination);
+    o.start();o.stop(audioCtx.currentTime+.06);
+  }catch(e){}
+}
+
+/* ====== ХЭШ ====== */
+async function sha256(text){
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function initHash(){ passwordHash=await sha256("1234"); }
+
+/* ====== НАСТРОЙКИ ====== */
+function loadSettings(){
+  try{return JSON.parse(localStorage.getItem('loaderSettings'))||{sound:true,matrix:false,tilt:true,speed:1};}
+  catch(e){return {sound:true,matrix:false,tilt:true,speed:1};}
+}
+function saveSettings(){
+  localStorage.setItem('loaderSettings',JSON.stringify({sound:soundOn,matrix:matrixOn,tilt:tiltOn,speed:speedMultiplier}));
+}
+setSound.addEventListener('change',()=>{soundOn=setSound.checked;saveSettings();});
+setMatrix.addEventListener('change',()=>{matrixOn=setMatrix.checked;saveSettings();toggleMatrix();});
+setTilt.addEventListener('change',()=>{tiltOn=setTilt.checked;saveSettings();});
+setSpeed.addEventListener('input',()=>{speedMultiplier=parseFloat(setSpeed.value);saveSettings();});
+setSound.checked=soundOn; setMatrix.checked=matrixOn; setTilt.checked=tiltOn; setSpeed.value=speedMultiplier;
+settingsBtnLogin.addEventListener('click',()=>loginSettings.classList.toggle('hidden'));
+
+/* ====== RIPPLE ====== */
+document.querySelectorAll('button').forEach(btn=>{
+  btn.addEventListener('click',e=>{
+    const r=document.createElement('span');r.className='ripple';
+    const rect=btn.getBoundingClientRect();const size=Math.max(rect.width,rect.height);
+    r.style.width=r.style.height=size+'px';
+    r.style.left=(e.clientX-rect.left-size/2)+'px';
+    r.style.top=(e.clientY-rect.top-size/2)+'px';
+    btn.appendChild(r);setTimeout(()=>r.remove(),650);
+  });
+});
+
+/* ====== ПЕРЕХОДЫ ====== */
+function showScreen(name){
+  const cards={login:loginCard,game:gameCard,loader:loaderCard,done:doneCard};
+  const target=cards[name];
+  const current=[loginCard,gameCard,loaderCard,doneCard].find(c=>!c.classList.contains('hidden'));
+  const reveal=()=>{
+    [loginCard,gameCard,loaderCard,doneCard].forEach(c=>c.classList.add('hidden'));
+    target.classList.remove('hidden','screen-exit');
+    target.classList.add('screen-enter');
+    setTimeout(()=>target.classList.remove('screen-enter'),500);
+  };
+  if(current&&current!==target){current.classList.add('screen-exit');setTimeout(reveal,280);}
+  else reveal();
+}
+
+/* ====== ЧАСТИЦЫ ====== */
+(function(){
+  const canvas=$('particles'),ctx=canvas.getContext('2d');
+  let w,h,parts=[];
+  function resize(){w=canvas.width=innerWidth;h=canvas.height=innerHeight;}
+  resize();addEventListener('resize',resize);
+  for(let k=0;k<60;k++)parts.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.6+.4,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,a:Math.random()*.5+.2});
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of parts){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0)p.x=w;if(p.x>w)p.x=0;if(p.y<0)p.y=h;if(p.y>h)p.y=0;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(88,166,255,${p.a})`;
+      ctx.shadowColor='#58a6ff';ctx.shadowBlur=8;ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ====== МАТРИЦА ====== */
+let matrixRaf=null;
+function toggleMatrix(){
+  const canvas=$('matrix');canvas.classList.toggle('on',matrixOn);
+  if(matrixOn&&!matrixRaf)startMatrix();
+  if(!matrixOn&&matrixRaf){cancelAnimationFrame(matrixRaf);matrixRaf=null;}
+}
+function startMatrix(){
+  const canvas=$('matrix'),ctx=canvas.getContext('2d');
+  let w,h,cols,drops;
+  function resize(){w=canvas.width=innerWidth;h=canvas.height=innerHeight;cols=Math.floor(w/16);drops=Array(cols).fill(1);}
+  resize();addEventListener('resize',resize);
+  const chars='01アイウエオカキクケコサシスセソタチツテトナニヌネノ';
+  function draw(){
+    ctx.fillStyle='rgba(5,8,15,.08)';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='rgba(57,208,255,.5)';ctx.font='14px monospace';
+    for(let k=0;k<drops.length;k++){
+      ctx.fillText(chars[Math.floor(Math.random()*chars.length)],k*16,drops[k]*16);
+      if(drops[k]*16>h&&Math.random()>.975)drops[k]=0;
+      drops[k]++;
+    }
+    matrixRaf=requestAnimationFrame(draw);
+  }
+  draw();
+}
+toggleMatrix();
+
+/* ====== 3D-НАКЛОН ====== */
+document.addEventListener('mousemove',e=>{
+  if(!tiltOn)return;
+  const card=[loginCard,gameCard,loaderCard,doneCard].find(c=>!c.classList.contains('hidden'));
+  if(!card)return;
+  const rect=card.getBoundingClientRect();
+  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+  const rx=(e.clientY-cy)/rect.height*-8,ry=(e.clientX-cx)/rect.width*8;
+  card.style.transform=`perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+});
+document.addEventListener('mouseleave',()=>{
+  const card=[loginCard,gameCard,loaderCard,doneCard].find(c=>!c.classList.contains('hidden'));
+  if(card)card.style.transform='';
+});
+
+/* ====== ВХОД ====== */
+function showLoginError(msg){
+  loginError.textContent=msg;loginError.classList.add('show');
+  pwInput.classList.add('bad');setTimeout(()=>pwInput.classList.remove('bad'),450);
+}
+async function tryLogin(){
+  if(locked)return;
+  const hash=await sha256(pwInput.value);
+  if(hash===passwordHash){
+    blip(1320);attempts=0;attemptsEl.textContent='';
+    loginError.classList.remove('show');pwInput.value='';
+    showScreen('game');renderHistory();
+  }else{
+    attempts++;blip(180);showLoginError('Неверный пароль');
+    const left=MAX_ATTEMPTS-attempts;
+    attemptsEl.textContent=left>0?`Осталось попыток: ${left}`:'Попытки исчерпаны';
+    pwInput.value='';pwInput.focus();
+    if(attempts>=MAX_ATTEMPTS){
+      locked=true;loginBtn.disabled=true;pwInput.disabled=true;
+      let t=LOCK_TIME;showLoginError(`Доступ заблокирован на ${t} с`);
+      const iv=setInterval(()=>{
+        t--;showLoginError(`Доступ заблокирован на ${t} с`);
+        if(t<=0){
+          clearInterval(iv);locked=false;loginBtn.disabled=false;pwInput.disabled=false;
+          attempts=0;attemptsEl.textContent='';
+          showLoginError('Попробуйте снова');
+          setTimeout(()=>loginError.classList.remove('show'),1200);
+        }
+      },1000);
+    }
+  }
+}
+loginBtn.addEventListener('click',tryLogin);
+pwInput.addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin();});
+pwInput.addEventListener('keyup',e=>{if(e.getModifierState)capsWarn.classList.toggle('show',e.getModifierState('CapsLock'));});
+togglePw.addEventListener('click',()=>{
+  pwInput.type=pwInput.type==='password'?'text':'password';
+  togglePw.textContent=pwInput.type==='password'?'👁':'🙈';pwInput.focus();
+});
+
+/* ====== ВЫБОР ИГРЫ ====== */
+document.querySelectorAll('.game').forEach(el=>{
+  el.addEventListener('click',()=>{
+    currentGame=el.dataset.game;blip(990);
+    showScreen('loader');resetLoader();
+    titleEl.textContent=currentGame+' Loader';
+    steps=STEPS[currentGame]||STEPS["Standoff 2"];
+    startBtn.focus();
+  });
+});
+
+/* ====== ЛОАДЕР ====== */
+function addLog(text,cls){
+  const line=document.createElement('div');line.textContent='> '+text;
+  if(cls)line.className=cls;logEl.appendChild(line);logEl.scrollTop=logEl.scrollHeight;
+}
+function setProgress(p){
+  fill.style.width=p+'%';
+  ringText.textContent=Math.round(p)+'%';
+  ringFg.style.strokeDashoffset=163.36*(1-p/100);
+}
+function setButtons(state){
+  startBtn.disabled=!(state==='idle'||state==='done');
+  pauseBtn.disabled=!(state==='running'||state==='paused'||state==='post');
+  abortBtn.disabled=!(state==='running'||state==='paused'||state==='post');
+  retryBtn.style.display=(state==='error')?'block':'none';
+  startBtn.textContent=(state==='done')?'Restart':'Start';
+  pauseBtn.textContent=(state==='paused')?'Resume':'Pause';
+}
+function resetLoader(){
+  clearTimeout(timer);running=false;paused=false;i=0;phase='idle';
+  setProgress(0);bufferFill.style.width='0%';
+  statusEl.textContent='Ожидание...';statusEl.className='status';
+  logEl.innerHTML='';
+  loaderCard.classList.remove('error','scanning','pulse');
+  if(currentGame)titleEl.textContent=currentGame+' Loader';
+  setButtons('idle');renderHistory();
+}
+function tick(){
+  if(!running||paused)return;
+  if(phase==='post'){
+    // бесконечная финальная фаза
+    if(Math.random()<.5)addLog('sync: verifying modules...','net');
+    timer=setTimeout(tick,(600+Math.random()*900)/speedMultiplier);
+    return;
+  }
+  if(i>=steps.length){
+    running=false;phase='post';
+    statusEl.textContent='Финальная синхронизация...';
+    statusEl.className='status done';
+    loaderCard.classList.remove('scanning');
+    loaderCard.classList.add('pulse');
+    setButtons('post');
+    addLog('post: waiting for user...','net');
+    return;
+  }
+  const st=steps[i++];
+  setProgress(st.p);
+  statusEl.textContent=st.s;
+  statusEl.className='status'+(st.p===100?' done':'');
+  addLog(st.l,st.p===100?'done':null);
+  if(Math.random()<.4)addLog(`net: ping ${Math.floor(15+Math.random()*40)}ms`,'net');
+  blip(st.p===100?1320:660+st.p*6);
+  if(navigator.vibrate)navigator.vibrate(10);
+  bufferFill.style.width=Math.min(100,st.p+8+Math.random()*10)+'%';
+  if(st.p>30&&st.p<90&&Math.random()<0.12){
+    running=false;phase='error';
+    loaderCard.classList.add('error');
+    loaderCard.classList.remove('scanning','pulse');
+    titleEl.textContent=currentGame+' Error';
+    statusEl.textContent='Критическая ошибка';
+    statusEl.className='status err';
+    addLog('fatal: module checksum mismatch (0x'+Math.floor(Math.random()*0xFFFF).toString(16).toUpperCase()+')','err');
+    blip(180);setButtons('error');addHistory(currentGame,'ERR');
+    return;
+  }
+  timer=setTimeout(tick,(600+Math.random()*900)/speedMultiplier);
+}
+startBtn.addEventListener('click',()=>{
+  if(startBtn.textContent==='Restart')resetLoader();
+  running=true;paused=false;phase='running';
+  setButtons('running');
+  loaderCard.classList.add('scanning','pulse');
+  timer=setTimeout(tick,350/speedMultiplier);
+});
+pauseBtn.addEventListener('click',()=>{
+  if(!running&&phase!=='post')return;
+  paused=!paused;
+  if(paused){clearTimeout(timer);setButtons('paused');statusEl.textContent='Пауза';}
+  else{setButtons(phase==='post'?'post':'running');timer=setTimeout(tick,200);}
+});
+abortBtn.addEventListener('click',()=>{
+  if(!running&&!paused&&phase!=='post')return;
+  running=false;paused=false;clearTimeout(timer);
+  loaderCard.classList.remove('scanning','pulse');
+  if(phase==='post'||i>=steps.length){
+    // успешный стоп после 100%
+    phase='done';setButtons('done');addHistory(currentGame,'OK');
+    doneSub.textContent=currentGame+' успешно запущена';
+    showScreen('done');
+    return;
+  }
+  phase='error';
+  loaderCard.classList.add('error');
+  statusEl.textContent='Прервано пользователем';
+  statusEl.className='status err';
+  addLog('abort: process terminated by user','err');
+  blip(240);setButtons('error');addHistory(currentGame,'ABORT');
+});
+retryBtn.addEventListener('click',()=>{resetLoader();startBtn.click();});
+backBtn.addEventListener('click',()=>{resetLoader();showScreen('game');});
+doneBackBtn.addEventListener('click',()=>{resetLoader();showScreen('game');});
+logoutBtn.addEventListener('click',()=>{
+  resetLoader();pwInput.value='';pwInput.disabled=false;loginBtn.disabled=false;
+  attempts=0;locked=false;attemptsEl.textContent='';
+  loginError.classList.remove('show');showScreen('login');pwInput.focus();
+});
+
+/* ====== ИСТОРИЯ ====== */
+function loadHistory(){try{return JSON.parse(localStorage.getItem('loaderHistory'))||[];}catch(e){return[];}}
+function addHistory(game,status){
+  const h=loadHistory();h.unshift({game,status,time:new Date().toLocaleTimeString()});
+  localStorage.setItem('loaderHistory',JSON.stringify(h.slice(0,20)));renderHistory();
+}
+function renderHistory(){
+  const h=loadHistory();
+  historyEl.innerHTML=h.slice(0,5).map(x=>
+    `<div>${x.time} · ${x.game} · <span class="${x.status==='OK'?'done':'err'}">${x.status}</span></div>`
+  ).join('');
+}
+
+/* ====== СВАЙПЫ ====== */
+let touchStartX=0;
+document.addEventListener('touchstart',e=>{touchStartX=e.touches[0].clientX;});
+document.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchStartX;
+  if(dx>80){
+    const current=[loginCard,gameCard,loaderCard,doneCard].find(c=>!c.classList.contains('hidden'));
+    if(current===gameCard)showScreen('login');
+    if(current===loaderCard){resetLoader();showScreen('game');}
+    if(current===doneCard){resetLoader();showScreen('game');}
+  }
+});
+
+/* ====== INIT ====== */
+initHash();
+renderHistory();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
